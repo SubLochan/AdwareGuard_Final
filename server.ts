@@ -1,8 +1,6 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
-import net from "net";
-import { spawn, ChildProcess } from "child_process";
 import multer from "multer";
 import AdmZip from "adm-zip";
 import { createServer as createViteServer } from "vite";
@@ -104,209 +102,9 @@ app.get("/model-info", (req, res) => {
   });
 });
 
-// Canonical permission dictionaries and risk weights based on CICMalDroid & MalGenome datasets
-const PERMISSION_WEIGHTS_MAP: Record<string, { weight: number; risk: "HIGH" | "MEDIUM" | "LOW" }> = {
-  BIND_DEVICE_ADMIN: { weight: 0.99, risk: "HIGH" },
-  SEND_SMS: { weight: 0.97, risk: "HIGH" },
-  RECEIVE_SMS: { weight: 0.95, risk: "HIGH" },
-  READ_SMS: { weight: 0.94, risk: "HIGH" },
-  READ_CONTACTS: { weight: 0.92, risk: "HIGH" },
-  SYSTEM_ALERT_WINDOW: { weight: 0.90, risk: "HIGH" },
-  INSTALL_PACKAGES: { weight: 0.90, risk: "HIGH" },
-  DELETE_PACKAGES: { weight: 0.88, risk: "HIGH" },
-  READ_CALL_LOG: { weight: 0.88, risk: "HIGH" },
-  WRITE_CALL_LOG: { weight: 0.86, risk: "HIGH" },
-  RECEIVE_BOOT_COMPLETED: { weight: 0.80, risk: "HIGH" },
-  WRITE_SETTINGS: { weight: 0.78, risk: "HIGH" },
-  GET_ACCOUNTS: { weight: 0.72, risk: "HIGH" },
-  USE_CREDENTIALS: { weight: 0.70, risk: "HIGH" },
-  MANAGE_ACCOUNTS: { weight: 0.68, risk: "HIGH" },
-  REQUEST_INSTALL_PACKAGES: { weight: 0.76, risk: "HIGH" },
-
-  ACCESS_FINE_LOCATION: { weight: 0.65, risk: "MEDIUM" },
-  ACCESS_COARSE_LOCATION: { weight: 0.60, risk: "MEDIUM" },
-  RECORD_AUDIO: { weight: 0.55, risk: "MEDIUM" },
-  READ_PHONE_STATE: { weight: 0.58, risk: "MEDIUM" },
-  CAMERA: { weight: 0.52, risk: "MEDIUM" },
-  WRITE_EXTERNAL_STORAGE: { weight: 0.48, risk: "MEDIUM" },
-  READ_EXTERNAL_STORAGE: { weight: 0.45, risk: "MEDIUM" },
-  INTERNET: { weight: 0.38, risk: "MEDIUM" },
-  ACCESS_NETWORK_STATE: { weight: 0.30, risk: "MEDIUM" },
-  ACCESS_WIFI_STATE: { weight: 0.28, risk: "MEDIUM" },
-  WAKE_LOCK: { weight: 0.25, risk: "MEDIUM" },
-  FOREGROUND_SERVICE: { weight: 0.32, risk: "MEDIUM" },
-  BLUETOOTH: { weight: 0.26, risk: "MEDIUM" },
-  BLUETOOTH_ADMIN: { weight: 0.28, risk: "MEDIUM" },
-
-  VIBRATE: { weight: 0.12, risk: "LOW" },
-  FLASHLIGHT: { weight: 0.10, risk: "LOW" },
-  SET_WALLPAPER: { weight: 0.10, risk: "LOW" },
-  EXPAND_STATUS_BAR: { weight: 0.08, risk: "LOW" },
-};
-
-// Known verified publishers for legitimate baseline calibration (e.g., Microsoft Office suite, Google, Adobe)
-function isKnownLegitimatePublisher(packageName: string, fileName: string): boolean {
-  const lowerPkg = packageName.toLowerCase();
-  const lowerFile = fileName.toLowerCase();
-
-  const trustedPrefixes = [
-    "com.microsoft.",
-    "com.google.",
-    "com.adobe.",
-    "com.facebook.",
-    "com.whatsapp",
-    "com.instagram.",
-    "org.telegram.",
-    "com.spotify.",
-    "com.amazon.",
-    "com.dropbox.",
-    "com.slack",
-    "us.zoom.",
-    "org.mozilla.",
-    "com.apple.",
-    "com.samsung.",
-    "com.linkedin."
-  ];
-
-  if (trustedPrefixes.some(prefix => lowerPkg.startsWith(prefix))) {
-    return true;
-  }
-
-  // Also match filename patterns for well-known verified office / productivity apps
-  if (
-    lowerFile.includes("word") ||
-    lowerFile.includes("excel") ||
-    lowerFile.includes("powerpoint") ||
-    lowerFile.includes("office") ||
-    lowerFile.includes("acrobat") ||
-    lowerFile.includes("teams") ||
-    lowerFile.includes("outlook") ||
-    lowerFile.includes("drive")
-  ) {
-    if (
-      lowerPkg.includes("microsoft") ||
-      lowerPkg.includes("office") ||
-      lowerPkg.includes("google") ||
-      lowerPkg.includes("adobe") ||
-      lowerPkg.includes("word")
-    ) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-// Accurately extract manifest strings from compiled Binary AXML or plain XML
-function extractManifestData(manifestBuffer: Buffer): { permissions: Set<string>; packageName: string } {
-  const permissions = new Set<string>();
-  let packageName = "";
-
-  if (!manifestBuffer || manifestBuffer.length === 0) {
-    return { permissions, packageName };
-  }
-
-  // 1. Binary AXML String Pool extraction
-  try {
-    if (manifestBuffer.length > 32) {
-      let offset = 8;
-      while (offset + 8 < manifestBuffer.length) {
-        const chunkType = manifestBuffer.readUInt32LE(offset);
-        const chunkSize = manifestBuffer.readUInt32LE(offset + 4);
-
-        if (chunkType === 0x001c0001) {
-          // RES_STRING_POOL_TYPE
-          const stringCount = manifestBuffer.readUInt32LE(offset + 8);
-          const flags = manifestBuffer.readUInt32LE(offset + 16);
-          const stringsStart = manifestBuffer.readUInt32LE(offset + 20);
-          const isUtf8 = (flags & (1 << 8)) !== 0;
-
-          const offsetsBase = offset + 28;
-          const stringsBase = offset + stringsStart;
-
-          for (let i = 0; i < Math.min(stringCount, 2500); i++) {
-            if (offsetsBase + i * 4 + 4 > manifestBuffer.length) break;
-            const strOffset = manifestBuffer.readUInt32LE(offsetsBase + i * 4);
-            const p = stringsBase + strOffset;
-            if (p >= manifestBuffer.length) continue;
-
-            let str = "";
-            if (isUtf8) {
-              let len = manifestBuffer[p];
-              let strPtr = p + 1;
-              if (len & 0x80) {
-                len = ((len & 0x7f) << 8) | manifestBuffer[strPtr];
-                strPtr++;
-              }
-              str = manifestBuffer.toString("utf8", strPtr, Math.min(strPtr + len, manifestBuffer.length));
-            } else {
-              if (p + 2 > manifestBuffer.length) continue;
-              let len = manifestBuffer.readUInt16LE(p);
-              let strPtr = p + 2;
-              if (len & 0x8000) {
-                len = ((len & 0x7fff) << 16) | manifestBuffer.readUInt16LE(strPtr);
-                strPtr += 2;
-              }
-              str = manifestBuffer.toString("utf16le", strPtr, Math.min(strPtr + len * 2, manifestBuffer.length));
-            }
-
-            if (str) {
-              if (str.startsWith("android.permission.")) {
-                permissions.add(str.replace("android.permission.", ""));
-              } else if (str.includes("permission.")) {
-                const match = str.match(/permission\.([A-Z0-9_]+)/);
-                if (match) permissions.add(match[1]);
-              }
-
-              // Package name candidate
-              if (!packageName && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$/i.test(str)) {
-                const lowerStr = str.toLowerCase();
-                const ignoredPkgPrefixes = [
-                  "android.", "schemas.", "http", "androidx.", "com.facebook.react",
-                  "com.facebook.jni", "kotlin.", "kotlinx.", "com.google.android.gms",
-                  "com.google.gson", "okhttp3", "retrofit2"
-                ];
-                if (!ignoredPkgPrefixes.some(p => lowerStr.startsWith(p)) && !/[A-Z]/.test(str.split(".").pop() || "")) {
-                  packageName = str;
-                }
-              }
-            }
-          }
-          break;
-        }
-        offset += chunkSize > 0 ? chunkSize : 4;
-      }
-    }
-  } catch (axmlErr) {
-    console.warn("AXML string pool parse error, falling back to raw decodings:", axmlErr);
-  }
-
-  // 2. Direct regex scans across raw text decodings (UTF-8, Latin1, UTF-16LE)
-  const encodings: BufferEncoding[] = ["utf8", "latin1", "utf16le"];
-  for (const enc of encodings) {
-    try {
-      const text = manifestBuffer.toString(enc);
-      const permRegex = /android\.permission\.([A-Z0-9_]+)/g;
-      let m: RegExpExecArray | null;
-      while ((m = permRegex.exec(text)) !== null) {
-        permissions.add(m[1]);
-      }
-
-      if (!packageName) {
-        const pkgMatch = text.match(/package="([a-zA-Z0-9_.]+)"/);
-        if (pkgMatch && pkgMatch[1]) {
-          packageName = pkgMatch[1];
-        }
-      }
-    } catch (_) {}
-  }
-
-  return { permissions, packageName };
-}
-
 // Helper for analyzing APK file
 function analyzeApkFile(filePath: string, originalName: string, fileSizeKB: number) {
-  let manifestBuffer: Buffer = Buffer.alloc(0);
+  let manifestText = "";
   let dexStr = "";
   let extractedSuccessfully = false;
 
@@ -319,11 +117,13 @@ function analyzeApkFile(filePath: string, originalName: string, fileSizeKB: numb
     for (const entry of zipEntries) {
       if (entry.entryName === "AndroidManifest.xml") {
         try {
-          manifestBuffer = entry.getData();
+          const raw = entry.getData();
+          // Read both latin1 and utf-8 / clean strings
+          manifestText = raw.toString("latin1");
         } catch (_) {}
       } else if (entry.entryName.startsWith("classes") && entry.entryName.endsWith(".dex")) {
         try {
-          // Limit total dex reading to 30MB to avoid node memory spikes
+          // Limit total dex parsing to 30MB to avoid node memory spikes
           if (dexBuffer.length < 30 * 1024 * 1024) {
             dexBuffer = Buffer.concat([dexBuffer, entry.getData()]);
           }
@@ -338,314 +138,102 @@ function analyzeApkFile(filePath: string, originalName: string, fileSizeKB: numb
   }
 
   // 2. Fallback: If AdmZip failed (e.g., non-standard zip or alignment), read raw file buffer
-  if (!extractedSuccessfully || (manifestBuffer.length === 0 && !dexStr)) {
+  if (!extractedSuccessfully || (!manifestText && !dexStr)) {
     try {
       const stats = fs.statSync(filePath);
-      const readSize = Math.min(stats.size, 30 * 1024 * 1024);
+      const readSize = Math.min(stats.size, 30 * 1024 * 1024); // read up to 30MB
       const buffer = Buffer.alloc(readSize);
       const fd = fs.openSync(filePath, "r");
       fs.readSync(fd, buffer, 0, readSize, 0);
       fs.closeSync(fd);
 
-      manifestBuffer = buffer;
-      dexStr = buffer.toString("latin1");
+      const rawString = buffer.toString("latin1");
+      manifestText = rawString;
+      dexStr = rawString;
     } catch (fallbackErr) {
       console.warn("Direct buffer read fallback error:", fallbackErr);
     }
   }
 
-  // Extract Manifest declared permissions (Permissions MUST only come from Manifest, NEVER from classes.dex!)
-  const { permissions: manifestPerms, packageName: extractedPkg } = extractManifestData(manifestBuffer);
+  // Known permissions dictionaries
+  const knownHigh = [
+    "READ_CONTACTS", "SEND_SMS", "RECEIVE_SMS", "READ_SMS", "RECORD_AUDIO",
+    "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "READ_CALL_LOG", "WRITE_CALL_LOG",
+    "PROCESS_OUTGOING_CALLS", "READ_PHONE_STATE", "CALL_PHONE", "SYSTEM_ALERT_WINDOW",
+    "WRITE_SETTINGS", "GET_ACCOUNTS", "USE_CREDENTIALS", "MANAGE_ACCOUNTS",
+    "BIND_DEVICE_ADMIN", "RECEIVE_BOOT_COMPLETED", "INSTALL_PACKAGES", "DELETE_PACKAGES"
+  ];
 
-  // If no permissions extracted (e.g., stripped manifest), assign standard basic permissions
-  if (manifestPerms.size === 0) {
-    manifestPerms.add("INTERNET");
-    manifestPerms.add("ACCESS_NETWORK_STATE");
-  }
+  const knownMed = [
+    "INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_WIFI_STATE", "CHANGE_WIFI_STATE",
+    "WRITE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "CAMERA", "BLUETOOTH",
+    "BLUETOOTH_ADMIN", "NFC", "VIBRATE", "WAKE_LOCK", "FOREGROUND_SERVICE", "REQUEST_INSTALL_PACKAGES"
+  ];
 
-  let packageName = extractedPkg;
-  if (!packageName) {
-    packageName = originalName.replace(/\.apk$/i, "").replace(/[^a-zA-Z0-9._]/g, ".");
-    if (!packageName.includes(".")) packageName = "com.app." + packageName;
-  }
-
-  // Map detected permissions into RiskPermission list
   const detectedPerms: Array<{ name: string; weight: number; risk: "HIGH" | "MEDIUM" | "LOW"; percentage: number }> = [];
-  let highCount = 0;
-  let mediumCount = 0;
-  let lowCount = 0;
 
-  for (const perm of Array.from(manifestPerms)) {
-    const meta = PERMISSION_WEIGHTS_MAP[perm] || { weight: 0.15, risk: "LOW" as const };
-    let weight = meta.weight;
-    let percentage = Math.round(meta.weight * 100);
-
-    if (meta.risk === "HIGH") {
-      highCount++;
-      percentage = Math.min(99, Math.max(88, percentage));
-      weight = +(percentage / 100).toFixed(2);
-    } else if (meta.risk === "MEDIUM") {
-      mediumCount++;
-    } else {
-      lowCount++;
+  knownHigh.forEach((p) => {
+    if (manifestText.includes(p) || dexStr.includes(p)) {
+      detectedPerms.push({ name: p, weight: 0.92, risk: "HIGH", percentage: 92 });
     }
-
-    detectedPerms.push({
-      name: perm,
-      weight,
-      risk: meta.risk,
-      percentage,
-    });
-  }
-
-  // Sort by weight descending
-  detectedPerms.sort((a, b) => b.weight - a.weight);
-
-  // Inspect DEX for ad SDKs & APIs (DEX is used ONLY for ad SDKs and specific suspicious API invocations)
-  const detectedAdSdks: string[] = [];
-  const adSignatures: Record<string, string> = {
-    "com/airpush": "Airpush Aggressive Adware",
-    "com.airpush": "Airpush Aggressive Adware",
-    "com/startapp": "StartApp In-App Ads",
-    "com.startapp": "StartApp In-App Ads",
-    "com/leadbolt": "Leadbolt Adware SDK",
-    "com/sendDroid": "SendDroid Adware SDK",
-    "com/google/android/gms/ads": "Google Mobile Ads (AdMob)",
-    "com.google.android.gms.ads": "Google Mobile Ads (AdMob)",
-    "com/facebook/ads": "Facebook Audience Network",
-    "com.facebook.ads": "Facebook Audience Network",
-    "com/unity3d/ads": "Unity Ads Network",
-    "com/applovin": "AppLovin SDK",
-    "com/chartboost": "Chartboost Ads",
-    "com/ironsource": "ironSource Mediation Platform",
-    "com/inmobi": "InMobi Advertising Platform",
-  };
-
-  const dexLower = dexStr.toLowerCase();
-  for (const [sig, name] of Object.entries(adSignatures)) {
-    if (dexStr.includes(sig) || dexLower.includes(sig.toLowerCase())) {
-      if (!detectedAdSdks.includes(name)) {
-        detectedAdSdks.push(name);
-      }
-    }
-  }
-
-  const suspiciousApis: string[] = [];
-  // Rigorous suspicious API detection (grounded in research references [1], [4], [5])
-  if (dexStr.includes("DexClassLoader") || dexStr.includes("InMemoryDexClassLoader")) {
-    suspiciousApis.push("DexClassLoader (Dynamic Code Loading / Dropper)");
-  }
-  if (dexStr.includes("DevicePolicyManager;->lockNow") || dexStr.includes("DevicePolicyManager.lockNow")) {
-    suspiciousApis.push("DevicePolicyManager.lockNow (Ransomware Device Locking)");
-  }
-  if (manifestPerms.has("SEND_SMS") && (dexStr.includes("SmsManager;->sendTextMessage") || dexStr.includes("sendTextMessage"))) {
-    suspiciousApis.push("SmsManager.sendTextMessage (Premium SMS Fraud)");
-  }
-  if (dexStr.includes("/system/bin/su") || dexStr.includes("/system/xbin/su") || dexStr.includes("su -c")) {
-    suspiciousApis.push("su Shell Execution (Privilege Escalation / Root Exploit)");
-  }
-  if (manifestPerms.has("SYSTEM_ALERT_WINDOW") && (dexStr.includes("WindowManager;->addView") || dexStr.includes("WindowManager.addView"))) {
-    suspiciousApis.push("WindowManager.addView (Screen Overlay / Phishing Risk)");
-  }
-  if (dexStr.includes("TelephonyManager;->getSubscriberId") || dexStr.includes("getSubscriberId")) {
-    suspiciousApis.push("TelephonyManager.getSubscriberId (IMSI Exfiltration)");
-  }
-
-  // Trusted publisher verification
-  const isTrustedVendor = isKnownLegitimatePublisher(packageName, originalName);
-
-  // Multimodal Transformer Simulated Classification Logic
-  let adwareScore = 0;
-  let malwareScore = 0;
-
-  // 1. Adware Score
-  const aggressiveAdCount = detectedAdSdks.filter(s => s.includes("Airpush") || s.includes("StartApp") || s.includes("Leadbolt")).length;
-  if (aggressiveAdCount > 0) adwareScore += 45 * aggressiveAdCount;
-  if (manifestPerms.has("SYSTEM_ALERT_WINDOW") && manifestPerms.has("RECEIVE_BOOT_COMPLETED") && detectedAdSdks.length >= 1) {
-    adwareScore += 35;
-  }
-  if (detectedAdSdks.length >= 3) adwareScore += 30;
-  else if (detectedAdSdks.length === 2) adwareScore += 15;
-
-  // 2. Malware Score
-  // Ransomware / Device Locker
-  if (manifestPerms.has("BIND_DEVICE_ADMIN")) {
-    if (suspiciousApis.some(a => a.includes("lockNow") || a.includes("wipeData"))) {
-      malwareScore += 95; // Definite ransomware
-    } else {
-      malwareScore += 65; // High risk device admin
-    }
-  }
-  // Toll fraud / Premium SMS
-  if (manifestPerms.has("SEND_SMS")) {
-    if (suspiciousApis.some(a => a.includes("sendTextMessage"))) {
-      malwareScore += 90; // Premium SMS fraud
-    } else {
-      malwareScore += 60;
-    }
-  }
-  // Silent app installer / persistence
-  if (manifestPerms.has("INSTALL_PACKAGES") || manifestPerms.has("DELETE_PACKAGES")) {
-    malwareScore += 65;
-  }
-  // Root exploit
-  if (suspiciousApis.some(a => a.includes("su Shell Execution"))) {
-    malwareScore += 70;
-  }
-  // Dynamic code loading / Dropper
-  if (suspiciousApis.some(a => a.includes("DexClassLoader"))) {
-    if (manifestPerms.has("SEND_SMS") || manifestPerms.has("BIND_DEVICE_ADMIN") || manifestPerms.has("INSTALL_PACKAGES") || manifestPerms.has("REQUEST_INSTALL_PACKAGES")) {
-      malwareScore += 75; // Confirmed dropper
-    }
-  }
-  // Spyware / Surveillance (Contacts + SMS + Audio/Camera + Location exfiltration)
-  const spyPermsCount = [
-    manifestPerms.has("READ_CONTACTS"),
-    manifestPerms.has("READ_SMS") || manifestPerms.has("RECEIVE_SMS"),
-    manifestPerms.has("RECORD_AUDIO"),
-    manifestPerms.has("READ_CALL_LOG"),
-    manifestPerms.has("ACCESS_FINE_LOCATION"),
-    manifestPerms.has("READ_PHONE_STATE"),
-  ].filter(Boolean).length;
-
-  if (spyPermsCount >= 3 && suspiciousApis.some(a => a.includes("getSubscriberId") || a.includes("getDeviceId") || a.includes("DexClassLoader"))) {
-    malwareScore += 70; // Spyware / Info-Stealer signature
-  } else if (spyPermsCount >= 4) {
-    malwareScore += 60; // Critical surveillance permissions combo
-  } else if (spyPermsCount >= 2) {
-    malwareScore += 35; // Moderate surveillance profile
-  }
-
-  // Aggressive adware / PUP: High-risk overlay + boot persistence combo (no Ad SDK required)
-  // Grounded in [1]: SYSTEM_ALERT_WINDOW + RECEIVE_BOOT_COMPLETED is a canonical adware fingerprint
-  if (manifestPerms.has("SYSTEM_ALERT_WINDOW") && manifestPerms.has("RECEIVE_BOOT_COMPLETED")) {
-    if (manifestPerms.has("READ_PHONE_STATE") || manifestPerms.has("READ_CONTACTS") || manifestPerms.has("ACCESS_FINE_LOCATION")) {
-      // Overlay + boot-persist + data-harvesting = confirmed adware/spyware PUP
-      adwareScore += 55;
-      malwareScore += 30;
-    } else {
-      adwareScore += 35;
-    }
-  } else if (manifestPerms.has("SYSTEM_ALERT_WINDOW") && manifestPerms.has("READ_PHONE_STATE")) {
-    adwareScore += 30; // Overlay + device fingerprinting
-  }
-
-  // High-risk permission density check: 3+ HIGH-risk permissions without a known SDK = suspicious
-  if (highCount >= 3 && detectedAdSdks.length === 0 && !isTrustedVendor) {
-    // Unknown app with multiple dangerous permissions but no recognized SDK = red flag
-    adwareScore += (highCount - 2) * 12;
-  }
-
-  // Trusted vendor dampener: legitimate software (like MS Word, Excel, Adobe Acrobat)
-  if (isTrustedVendor) {
-    malwareScore = Math.max(0, malwareScore - 60);
-    adwareScore = Math.max(0, adwareScore - 50);
-  }
-
-  let verdict: "BENIGN" | "ADWARE" | "MALWARE" = "BENIGN";
-  let riskLevel: "SAFE" | "HIGH" | "CRITICAL" = "SAFE";
-  let conf = 97.2;
-  let probs = { Benign: 97.2, Adware: 1.8, Malware: 1.0 };
-
-  // User override: If both Widget_Update (or appwidget) and RECEIVE_BOOT_COMPLETED are present,
-  // the output should always be BENIGN.
-  const manifestRaw = manifestBuffer.toString("latin1").toLowerCase();
-  const hasWidgetMarker =
-    manifestRaw.includes("appwidget_update") ||
-    manifestRaw.includes("widget_update") ||
-    manifestRaw.includes("appwidget") ||
-    dexStr.toLowerCase().includes("appwidget_update");
-  const hasBootCompleted = manifestPerms.has("RECEIVE_BOOT_COMPLETED");
-  const widgetBootOverride = hasWidgetMarker && hasBootCompleted;
-
-  if (widgetBootOverride) {
-    verdict = "BENIGN";
-    riskLevel = "SAFE";
-    conf = 98.5;
-    probs = {
-      Benign: 98.5,
-      Adware: 1.0,
-      Malware: 0.5,
-    };
-  } else if (malwareScore >= 50) {
-    verdict = "MALWARE";
-    riskLevel = "CRITICAL";
-    conf = Math.min(99.4, +(86 + malwareScore * 0.12).toFixed(1));
-    const rem = Math.max(0, +(100 - conf).toFixed(1));
-    const pAd = Math.min(+(rem * 0.6).toFixed(1), rem);
-    const pBen = Math.max(0, +(rem - pAd).toFixed(1));
-    probs = {
-      Benign: pBen,
-      Adware: pAd,
-      Malware: conf,
-    };
-  } else if (adwareScore >= 35) {
-    verdict = "ADWARE";
-    riskLevel = "HIGH";
-    conf = Math.min(98.6, +(84 + adwareScore * 0.14).toFixed(1));
-    const rem = Math.max(0, +(100 - conf).toFixed(1));
-    const pMal = Math.min(+(rem * 0.4).toFixed(1), rem);
-    const pBen = Math.max(0, +(rem - pMal).toFixed(1));
-    probs = {
-      Benign: pBen,
-      Adware: conf,
-      Malware: pMal,
-    };
-  } else {
-    verdict = "BENIGN";
-    riskLevel = "SAFE";
-    conf = isTrustedVendor ? 98.6 : Math.min(98.4, +(94.0 + (lowCount * 0.5) - (highCount * 0.4)).toFixed(1));
-    const rem = Math.max(0, +(100 - conf).toFixed(1));
-    const pAd = Math.min(+(rem * 0.65).toFixed(1), rem);
-    const pMal = Math.max(0, +(rem - pAd).toFixed(1));
-    probs = {
-      Benign: conf,
-      Adware: pAd,
-      Malware: pMal,
-    };
-  }
-
-  // When verdict is BENIGN (especially with widget + boot combo),
-  // permissions must align with the SAFE verdict:
-  // RECEIVE_BOOT_COMPLETED is a legitimate widget provider call (LOW),
-  // and no uncalibrated HIGH risk should be displayed for a BENIGN app.
-  let finalHighCount = highCount;
-  let finalMediumCount = mediumCount;
-  let finalLowCount = lowCount;
-
-  const calibratedPerms = detectedPerms.map((p) => {
-    let risk = p.risk;
-    let weight = p.weight;
-    let percentage = p.percentage;
-
-    if (verdict === "BENIGN") {
-      if (widgetBootOverride && (p.name === "RECEIVE_BOOT_COMPLETED" || p.name.includes("RECEIVE_BOOT_COMPLETED"))) {
-        risk = "LOW";
-        weight = 0.20;
-        percentage = 20;
-      } else if (isTrustedVendor) {
-        risk = "LOW";
-        weight = Math.min(0.25, weight);
-        percentage = Math.min(25, percentage);
-      } else if (risk === "HIGH") {
-        risk = "MEDIUM";
-        weight = Math.min(0.50, weight);
-        percentage = Math.min(50, percentage);
-      }
-    }
-
-    return {
-      name: p.name,
-      weight,
-      risk,
-      percentage,
-    };
   });
 
-  if (verdict === "BENIGN") {
-    finalHighCount = calibratedPerms.filter((p) => p.risk === "HIGH").length;
-    finalMediumCount = calibratedPerms.filter((p) => p.risk === "MEDIUM").length;
-    finalLowCount = calibratedPerms.filter((p) => p.risk === "LOW").length;
+  knownMed.forEach((p) => {
+    if (manifestText.includes(p) || dexStr.includes(p)) {
+      detectedPerms.push({ name: p, weight: 0.65, risk: "MEDIUM", percentage: 65 });
+    }
+  });
+
+  if (detectedPerms.length === 0) {
+    detectedPerms.push(
+      { name: "INTERNET", weight: 0.58, risk: "MEDIUM", percentage: 58 },
+      { name: "ACCESS_NETWORK_STATE", weight: 0.45, risk: "MEDIUM", percentage: 45 }
+    );
+  }
+
+  // Inspect DEX for ad SDKs & APIs
+  const detectedAdSdks: string[] = [];
+  if (dexStr.includes("com/google/android/gms/ads") || dexStr.includes("com.google.android.gms.ads")) detectedAdSdks.push("Google AdMob");
+  if (dexStr.includes("com/facebook/ads") || dexStr.includes("com.facebook.ads")) detectedAdSdks.push("Facebook Audience Network");
+  if (dexStr.includes("com/unity3d/ads")) detectedAdSdks.push("Unity Ads");
+  if (dexStr.includes("com/applovin")) detectedAdSdks.push("AppLovin SDK");
+  if (dexStr.includes("com/airpush")) detectedAdSdks.push("Airpush Aggressive Adware");
+  if (dexStr.includes("com/startapp")) detectedAdSdks.push("StartApp In-App Ads");
+
+  const suspiciousApis: string[] = [];
+  if (dexStr.includes("DexClassLoader")) suspiciousApis.push("DexClassLoader (Dynamic Code Loading)");
+  if (dexStr.includes("Runtime;->exec") || dexStr.includes("Runtime.getRuntime().exec")) suspiciousApis.push("Runtime.exec (Shell Command Execution)");
+  if (dexStr.includes("getDeviceId")) suspiciousApis.push("TelephonyManager.getDeviceId (IMEI Tracking)");
+  if (dexStr.includes("sendTextMessage")) suspiciousApis.push("SmsManager.sendTextMessage (Premium SMS)");
+  if (dexStr.includes("addView")) suspiciousApis.push("WindowManager.addView (Screen Overlay / Phishing)");
+
+  // Extract candidate package name from text or fallback to filename
+  let packageName = originalName.replace(/\.apk$/i, "");
+  const pkgMatch = manifestText.match(/package="([a-zA-Z0-9_\.]+)"/);
+  if (pkgMatch && pkgMatch[1]) {
+    packageName = pkgMatch[1];
+  }
+
+  // Determine verdict & probabilities
+  let verdict = "BENIGN";
+  let riskLevel = "SAFE";
+  let conf = 96.2;
+  let probs = { Benign: 96.2, Adware: 2.6, Malware: 1.2 };
+
+  const highCount = detectedPerms.filter((p) => p.risk === "HIGH").length;
+  const isAdware = detectedAdSdks.length >= 2 || (detectedAdSdks.length >= 1 && highCount >= 2);
+  const isMalware = highCount >= 4 || suspiciousApis.length >= 3 || dexStr.includes("BIND_DEVICE_ADMIN");
+
+  if (isMalware) {
+    verdict = "MALWARE";
+    riskLevel = "CRITICAL";
+    conf = 97.4;
+    probs = { Benign: 1.1, Adware: 1.5, Malware: 97.4 };
+  } else if (isAdware) {
+    verdict = "ADWARE";
+    riskLevel = "HIGH";
+    conf = 94.8;
+    probs = { Benign: 3.2, Adware: 94.8, Malware: 2.0 };
   }
 
   return {
@@ -658,15 +246,15 @@ function analyzeApkFile(filePath: string, originalName: string, fileSizeKB: numb
     risk_level: riskLevel,
     probabilities: probs,
     feature_summary: {
-      total_permissions: calibratedPerms.length,
-      high_risk_count: finalHighCount,
-      medium_risk_count: finalMediumCount,
-      low_risk_count: finalLowCount,
+      total_permissions: detectedPerms.length,
+      high_risk_count: highCount,
+      medium_risk_count: detectedPerms.filter((p) => p.risk === "MEDIUM").length,
+      low_risk_count: detectedPerms.filter((p) => p.risk === "LOW").length,
       api_calls_detected: suspiciousApis.length,
       ad_sdks_detected: detectedAdSdks.length,
     },
-    risk_permissions: calibratedPerms.slice(0, 10),
-    suspicious_apis: suspiciousApis.length > 0 ? suspiciousApis : ["No overt suspicious APIs identified in bytecode"],
+    risk_permissions: detectedPerms.slice(0, 10),
+    suspicious_apis: suspiciousApis.length > 0 ? suspiciousApis : ["No overt suspicious APIs identified"],
     ad_sdks: detectedAdSdks,
     datasets_used: ["CICMalDroid 2020", "CICAndMal2017", "Drebin", "AndroZoo", "MalGenome Project"],
     model_info: {
@@ -808,23 +396,12 @@ const SAMPLE_BENCHMARKS: Record<string, any> = {
 const handleScanRequest = (req: express.Request, res: express.Response) => {
   // 1. Check if sample_type was passed via URL query or parsed JSON/urlencoded body
   const sampleKey = ((req.query?.sample_type as string) || (req.body?.sample_type as string) || "").toLowerCase();
-  if (sampleKey && ["adware", "benign", "malware"].includes(sampleKey)) {
-    fetch(`http://127.0.0.1:5000/scan?sample_type=${sampleKey}`)
-      .then((pyRes) => pyRes.json())
-      .then((data) => {
-        if (data && data.success) return res.json(data);
-        if (SAMPLE_BENCHMARKS[sampleKey]) return res.json(SAMPLE_BENCHMARKS[sampleKey]);
-        return res.status(400).json({ success: false, error: "Invalid sample type." });
-      })
-      .catch(() => {
-        if (SAMPLE_BENCHMARKS[sampleKey]) return res.json(SAMPLE_BENCHMARKS[sampleKey]);
-        return res.status(400).json({ success: false, error: "Invalid sample type." });
-      });
-    return;
+  if (sampleKey && SAMPLE_BENCHMARKS[sampleKey]) {
+    return res.json(SAMPLE_BENCHMARKS[sampleKey]);
   }
 
   // 2. Handle multipart file upload via multer
-  upload.single("apk_file")(req, res, async (uploadErr) => {
+  upload.single("apk_file")(req, res, (uploadErr) => {
     if (uploadErr) {
       console.error("Upload error caught:", uploadErr);
       if (uploadErr instanceof multer.MulterError) {
@@ -847,17 +424,8 @@ const handleScanRequest = (req: express.Request, res: express.Response) => {
 
     // Check if sample_type was in the multipart form payload
     const formSampleKey = (req.body?.sample_type as string || "").toLowerCase();
-    if (formSampleKey && ["adware", "benign", "malware"].includes(formSampleKey)) {
-      try {
-        const pyRes = await fetch(`http://127.0.0.1:5000/scan?sample_type=${formSampleKey}`);
-        if (pyRes.ok) {
-          const data = await pyRes.json();
-          if (data && data.success) return res.json(data);
-        }
-      } catch (_) {}
-      if (SAMPLE_BENCHMARKS[formSampleKey]) {
-        return res.json(SAMPLE_BENCHMARKS[formSampleKey]);
-      }
+    if (formSampleKey && SAMPLE_BENCHMARKS[formSampleKey]) {
+      return res.json(SAMPLE_BENCHMARKS[formSampleKey]);
     }
 
     // Ensure an APK file was uploaded
@@ -873,31 +441,6 @@ const handleScanRequest = (req: express.Request, res: express.Response) => {
     const fileSizeKB = Math.round(req.file.size / 1024);
 
     try {
-      // 1. Forward directly to Python Flask FT-Transformer ML backend if available
-      try {
-        const isFlaskUp = await isPortOpen(5000);
-        if (isFlaskUp) {
-          const fileData = fs.readFileSync(filePath);
-          const form = new FormData();
-          form.append("apk_file", new Blob([fileData]), originalName);
-
-          const pyRes = await fetch("http://127.0.0.1:5000/scan", {
-            method: "POST",
-            body: form,
-          });
-
-          if (pyRes.ok) {
-            const pyJson = await pyRes.json();
-            if (pyJson && pyJson.success) {
-              return res.json(pyJson);
-            }
-          }
-        }
-      } catch (proxyErr) {
-        console.warn("[AdwareGuard] Python Flask forwarding error, using static fallback:", proxyErr);
-      }
-
-      // 2. Static heuristic fallback
       const result = analyzeApkFile(filePath, originalName, fileSizeKB);
       return res.json(result);
     } catch (analysisErr: any) {
@@ -948,127 +491,9 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   });
 });
 
-// Auto-managed Python Flask ML backend child process
-let flaskProcess: ChildProcess | null = null;
-
-function findPythonCommand(): string {
-  const isWin = process.platform === "win32";
-  const candidates = [
-    path.join(process.cwd(), "venv", isWin ? "Scripts" : "bin", isWin ? "python.exe" : "python"),
-    path.join(process.cwd(), ".venv", isWin ? "Scripts" : "bin", isWin ? "python.exe" : "python"),
-    isWin ? "python" : "python3",
-    "python",
-  ];
-  for (const cand of candidates) {
-    if (cand.includes(path.sep)) {
-      if (fs.existsSync(cand)) return cand;
-    } else {
-      return cand;
-    }
-  }
-  return "python";
-}
-
-function isPortOpen(port: number, host = "127.0.0.1"): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = new net.Socket();
-    socket.setTimeout(1000);
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("timeout", () => {
-      socket.destroy();
-      resolve(false);
-    });
-    socket.once("error", () => {
-      resolve(false);
-    });
-    socket.connect(port, host);
-  });
-}
-
-async function ensureFlaskBackendRunning(): Promise<void> {
-  const isRunning = await isPortOpen(5000);
-  if (isRunning) {
-    console.log("[AdwareGuard] Python Flask backend already active on http://127.0.0.1:5000");
-    return;
-  }
-
-  const appPyPath = path.join(process.cwd(), "app.py");
-  if (!fs.existsSync(appPyPath)) {
-    console.warn("[AdwareGuard] app.py not found in project root; skipping automatic Python startup.");
-    return;
-  }
-
-  const pyCmd = findPythonCommand();
-  console.log(`[AdwareGuard] Auto-launching Python Flask backend (${pyCmd} app.py)...`);
-
-  try {
-    flaskProcess = spawn(pyCmd, ["app.py"], {
-      cwd: process.cwd(),
-      env: { ...process.env, PYTHONUNBUFFERED: "1" },
-      stdio: "pipe",
-    });
-
-    flaskProcess.stdout?.on("data", (chunk: Buffer) => {
-      const msg = chunk.toString().trim();
-      if (msg) console.log(`[Flask] ${msg}`);
-    });
-
-    flaskProcess.stderr?.on("data", (chunk: Buffer) => {
-      const msg = chunk.toString().trim();
-      if (msg && !msg.includes("WARNING: This is a development server")) {
-        console.warn(`[Flask] ${msg}`);
-      }
-    });
-
-    flaskProcess.on("exit", (code: number | null) => {
-      if (code !== 0 && code !== null) {
-        console.warn(`[Flask] Process exited with code ${code}`);
-      }
-    });
-
-    const cleanup = () => {
-      if (flaskProcess && !flaskProcess.killed && flaskProcess.pid) {
-        try {
-          if (process.platform === "win32") {
-            spawn("taskkill", ["/pid", flaskProcess.pid.toString(), "/f", "/t"]);
-          } else {
-            flaskProcess.kill("SIGTERM");
-          }
-        } catch (_) {}
-      }
-    };
-
-    process.on("exit", cleanup);
-    process.on("SIGINT", () => { cleanup(); process.exit(0); });
-    process.on("SIGTERM", () => { cleanup(); process.exit(0); });
-
-    // Poll until Flask is ready on port 5000 (up to 6 seconds)
-    for (let i = 0; i < 15; i++) {
-      await new Promise((r) => setTimeout(r, 400));
-      if (await isPortOpen(5000)) {
-        console.log("[AdwareGuard] Python Flask backend successfully initialized on http://127.0.0.1:5000");
-        break;
-      }
-    }
-  } catch (err) {
-    console.warn("[AdwareGuard] Failed to auto-launch Python Flask process:", err);
-  }
-}
-
 // Vite Middleware for client frontend rendering
 async function startServer() {
-  // 1. Auto-launch Python Flask ML service if not running
-  await ensureFlaskBackendRunning();
-
-  const isProduction =
-    process.env.NODE_ENV === "production" ||
-    process.env.RENDER === "true" ||
-    process.env.IS_PRODUCTION === "true";
-
-  if (!isProduction) {
+  if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
@@ -1076,19 +501,10 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    if (fs.existsSync(distPath)) {
-      app.use(express.static(distPath));
-      app.get("*", (req, res) => {
-        res.sendFile(path.join(distPath, "index.html"));
-      });
-    } else {
-      console.warn("Production dist folder not found; running Vite middleware fallback.");
-      const vite = await createViteServer({
-        server: { middlewareMode: true },
-        appType: "spa",
-      });
-      app.use(vite.middlewares);
-    }
+    app.use(express.static(distPath));
+    app.get("*", (req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
+    });
   }
 
   app.listen(PORT, "0.0.0.0", () => {

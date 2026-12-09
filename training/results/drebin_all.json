@@ -1,0 +1,830 @@
+{
+ "info": {
+  "dataset": "drebin",
+  "views": [
+   "api",
+   "command",
+   "intent",
+   "permission"
+  ],
+  "classes": [
+   "Benign",
+   "Malware"
+  ],
+  "dedup": {
+   "raw": 15031,
+   "conflicting_rows": 398,
+   "duplicates_removed": 7380,
+   "unique": 7253
+  },
+  "split": {
+   "train": 5077,
+   "val": 1088,
+   "test": 1088
+  },
+  "class_counts": {
+   "all": [
+    5537,
+    1716
+   ],
+   "train": [
+    3876,
+    1201
+   ],
+   "val": [
+    830,
+    258
+   ],
+   "test": [
+    831,
+    257
+   ]
+  },
+  "features_total": 215,
+  "features_kept": 172,
+  "features_per_view": {
+   "api": 68,
+   "command": 6,
+   "intent": 16,
+   "permission": 82
+  },
+  "config": {
+   "d": 32,
+   "L": 2,
+   "H": 4,
+   "d_ff": 64,
+   "drop": 0.1,
+   "lr": 0.001,
+   "wd": 0.0001,
+   "batch": 64,
+   "max_epochs": 40,
+   "warmup": 3,
+   "patience": 6,
+   "clip": 1.0
+  }
+ },
+ "runs": [
+  {
+   "accuracy": 0.9503676470588235,
+   "macro_precision": 0.9169897621134075,
+   "macro_recall": 0.9567583006737932,
+   "macro_f1": 0.9344613407581923,
+   "per_class": {
+    "Benign": {
+     "precision": 0.9899117276166457,
+     "recall": 0.9446450060168472,
+     "f1": 0.9667487684729064,
+     "support": 831
+    },
+    "Malware": {
+     "precision": 0.8440677966101695,
+     "recall": 0.9688715953307393,
+     "f1": 0.9021739130434783,
+     "support": 257
+    }
+   },
+   "confusion": [
+    [
+     785,
+     46
+    ],
+    [
+     8,
+     249
+    ]
+   ],
+   "auc": 0.9920727453211404,
+   "per_class_auc": {
+    "Malware": 0.9920727453211404
+   },
+   "seed": 0,
+   "epochs": 23,
+   "train_minutes": 6.96973686615626,
+   "history": [
+    {
+     "epoch": 1,
+     "train_loss": 0.7074211710594009,
+     "val_loss": 0.6926433444023132,
+     "sec": 17.800313234329224
+    },
+    {
+     "epoch": 2,
+     "train_loss": 0.6960935121637314,
+     "val_loss": 0.7100552320480347,
+     "sec": 18.066131830215454
+    },
+    {
+     "epoch": 3,
+     "train_loss": 0.5062413710542427,
+     "val_loss": 0.26288866996765137,
+     "sec": 17.798832178115845
+    },
+    {
+     "epoch": 4,
+     "train_loss": 0.2357262115377433,
+     "val_loss": 0.23271802067756653,
+     "sec": 17.852574825286865
+    },
+    {
+     "epoch": 5,
+     "train_loss": 0.1992612338049078,
+     "val_loss": 0.21726848185062408,
+     "sec": 18.14413809776306
+    },
+    {
+     "epoch": 6,
+     "train_loss": 0.18793366734515923,
+     "val_loss": 0.1755053550004959,
+     "sec": 17.674606800079346
+    },
+    {
+     "epoch": 7,
+     "train_loss": 0.17892955016195833,
+     "val_loss": 0.1782204806804657,
+     "sec": 17.86833119392395
+    },
+    {
+     "epoch": 8,
+     "train_loss": 0.1523287324985111,
+     "val_loss": 0.14220716059207916,
+     "sec": 18.386900901794434
+    },
+    {
+     "epoch": 9,
+     "train_loss": 0.1382447936760527,
+     "val_loss": 0.13653764128684998,
+     "sec": 18.01921033859253
+    },
+    {
+     "epoch": 10,
+     "train_loss": 0.13147012087387527,
+     "val_loss": 0.1222342848777771,
+     "sec": 18.268800973892212
+    },
+    {
+     "epoch": 11,
+     "train_loss": 0.12206660672143228,
+     "val_loss": 0.15495865046977997,
+     "sec": 17.813876152038574
+    },
+    {
+     "epoch": 12,
+     "train_loss": 0.12261907710615448,
+     "val_loss": 0.12991607189178467,
+     "sec": 17.880406618118286
+    },
+    {
+     "epoch": 13,
+     "train_loss": 0.12089836973200192,
+     "val_loss": 0.12849099934101105,
+     "sec": 18.119264841079712
+    },
+    {
+     "epoch": 14,
+     "train_loss": 0.10677873738211324,
+     "val_loss": 0.12182526290416718,
+     "sec": 18.57424807548523
+    },
+    {
+     "epoch": 15,
+     "train_loss": 0.1035347784490937,
+     "val_loss": 0.1354152113199234,
+     "sec": 18.216886043548584
+    },
+    {
+     "epoch": 16,
+     "train_loss": 0.10290340109381026,
+     "val_loss": 0.1414983868598938,
+     "sec": 18.052238702774048
+    },
+    {
+     "epoch": 17,
+     "train_loss": 0.0995939240484743,
+     "val_loss": 0.11732237786054611,
+     "sec": 18.323338270187378
+    },
+    {
+     "epoch": 18,
+     "train_loss": 0.0967538431371194,
+     "val_loss": 0.12467530369758606,
+     "sec": 18.198853731155396
+    },
+    {
+     "epoch": 19,
+     "train_loss": 0.09655964587919116,
+     "val_loss": 0.12763537466526031,
+     "sec": 18.287604331970215
+    },
+    {
+     "epoch": 20,
+     "train_loss": 0.09182495505893697,
+     "val_loss": 0.12232360988855362,
+     "sec": 18.20431876182556
+    },
+    {
+     "epoch": 21,
+     "train_loss": 0.09351560999106441,
+     "val_loss": 0.12863802909851074,
+     "sec": 18.461309909820557
+    },
+    {
+     "epoch": 22,
+     "train_loss": 0.09119949337356974,
+     "val_loss": 0.11742167174816132,
+     "sec": 18.42490005493164
+    },
+    {
+     "epoch": 23,
+     "train_loss": 0.08301480524410688,
+     "val_loss": 0.14932146668434143,
+     "sec": 18.412641763687134
+    }
+   ],
+   "n_params": 45410,
+   "latency_ms": 1.1015581100036798,
+   "explain": {
+    "top_features": {
+     "Benign": [
+      [
+       "Ljava.lang.Class.getCanonicalName",
+       0.03083113394677639
+      ],
+      [
+       "READ_PHONE_STATE",
+       0.024030130356550217
+      ],
+      [
+       "TelephonyManager.getDeviceId",
+       0.017575886100530624
+      ],
+      [
+       "android.intent.action.BOOT_COMPLETED",
+       0.017241964116692543
+      ],
+      [
+       "android.intent.action.PACKAGE_REPLACED",
+       0.015545268543064594
+      ],
+      [
+       "android.intent.action.TIMEZONE_CHANGED",
+       0.014661780558526516
+      ],
+      [
+       "Ljava.lang.Class.getResource",
+       0.013807161711156368
+      ],
+      [
+       "Runtime.exec",
+       0.01336143258959055
+      ],
+      [
+       "Ljava.lang.Class.getMethods",
+       0.01207051519304514
+      ],
+      [
+       "System.loadLibrary",
+       0.01199999451637268
+      ]
+     ],
+     "Malware": [
+      [
+       "android.intent.action.BOOT_COMPLETED",
+       0.027432410046458244
+      ],
+      [
+       "SEND_SMS",
+       0.022712575271725655
+      ],
+      [
+       "TelephonyManager.getSubscriberId",
+       0.014237741939723492
+      ],
+      [
+       "Runtime.exec",
+       0.014190266840159893
+      ],
+      [
+       "Ljava.lang.Class.getResource",
+       0.01360088400542736
+      ],
+      [
+       "TelephonyManager.getLine1Number",
+       0.012036600150167942
+      ],
+      [
+       "android.intent.action.NEW_OUTGOING_CALL",
+       0.011989523656666279
+      ],
+      [
+       "chmod",
+       0.011742525734007359
+      ],
+      [
+       "HttpGet.init",
+       0.01168342400342226
+      ],
+      [
+       "ACCESS_LOCATION_EXTRA_COMMANDS",
+       0.011199242435395718
+      ]
+     ]
+    },
+    "k": 10,
+    "mean_drop_top": 0.16138505935668945,
+    "mean_drop_random": 0.006193714682012796,
+    "flip_rate_top": 0.1792279411764706,
+    "wilcoxon_p": 0.0
+   }
+  },
+  {
+   "accuracy": 0.9568014705882353,
+   "macro_precision": 0.9272916666666666,
+   "macro_recall": 0.9609700936942505,
+   "macro_f1": 0.9424723955022809,
+   "per_class": {
+    "Benign": {
+     "precision": 0.99,
+     "recall": 0.9530685920577617,
+     "f1": 0.9711833231146536,
+     "support": 831
+    },
+    "Malware": {
+     "precision": 0.8645833333333334,
+     "recall": 0.9688715953307393,
+     "f1": 0.9137614678899083,
+     "support": 257
+    }
+   },
+   "confusion": [
+    [
+     792,
+     39
+    ],
+    [
+     8,
+     249
+    ]
+   ],
+   "auc": 0.9924941587417531,
+   "per_class_auc": {
+    "Malware": 0.9924941587417531
+   },
+   "seed": 1,
+   "epochs": 20,
+   "train_minutes": 5.961269021034241,
+   "history": [
+    {
+     "epoch": 1,
+     "train_loss": 0.7057419015662934,
+     "val_loss": 0.6921927332878113,
+     "sec": 18.616066217422485
+    },
+    {
+     "epoch": 2,
+     "train_loss": 0.696977210591951,
+     "val_loss": 0.7001981735229492,
+     "sec": 17.820194244384766
+    },
+    {
+     "epoch": 3,
+     "train_loss": 0.5055603790710544,
+     "val_loss": 0.31183695793151855,
+     "sec": 17.900603771209717
+    },
+    {
+     "epoch": 4,
+     "train_loss": 0.32093287636638745,
+     "val_loss": 0.3344467282295227,
+     "sec": 18.150052785873413
+    },
+    {
+     "epoch": 5,
+     "train_loss": 0.2239264409447238,
+     "val_loss": 0.18596619367599487,
+     "sec": 18.265647888183594
+    },
+    {
+     "epoch": 6,
+     "train_loss": 0.1528273185237036,
+     "val_loss": 0.1586187779903412,
+     "sec": 18.192474126815796
+    },
+    {
+     "epoch": 7,
+     "train_loss": 0.15334475397335773,
+     "val_loss": 0.15690481662750244,
+     "sec": 18.15512228012085
+    },
+    {
+     "epoch": 8,
+     "train_loss": 0.1360903306452747,
+     "val_loss": 0.16790564358234406,
+     "sec": 17.65183424949646
+    },
+    {
+     "epoch": 9,
+     "train_loss": 0.13946451937351637,
+     "val_loss": 0.1343250423669815,
+     "sec": 18.137903451919556
+    },
+    {
+     "epoch": 10,
+     "train_loss": 0.12198889021381445,
+     "val_loss": 0.13756701350212097,
+     "sec": 18.051965951919556
+    },
+    {
+     "epoch": 11,
+     "train_loss": 0.11756328753107102,
+     "val_loss": 0.14517922699451447,
+     "sec": 17.53475260734558
+    },
+    {
+     "epoch": 12,
+     "train_loss": 0.1138472428029157,
+     "val_loss": 0.13669438660144806,
+     "sec": 17.659803867340088
+    },
+    {
+     "epoch": 13,
+     "train_loss": 0.11358554705299448,
+     "val_loss": 0.15255044400691986,
+     "sec": 16.879483222961426
+    },
+    {
+     "epoch": 14,
+     "train_loss": 0.12343130336870048,
+     "val_loss": 0.12611863017082214,
+     "sec": 17.810084581375122
+    },
+    {
+     "epoch": 15,
+     "train_loss": 0.10118614671348657,
+     "val_loss": 0.13843747973442078,
+     "sec": 17.33802556991577
+    },
+    {
+     "epoch": 16,
+     "train_loss": 0.104438776929597,
+     "val_loss": 0.1826576143503189,
+     "sec": 17.508710145950317
+    },
+    {
+     "epoch": 17,
+     "train_loss": 0.10002334196152052,
+     "val_loss": 0.144986093044281,
+     "sec": 17.756643772125244
+    },
+    {
+     "epoch": 18,
+     "train_loss": 0.11045278453902628,
+     "val_loss": 0.18078547716140747,
+     "sec": 17.950684070587158
+    },
+    {
+     "epoch": 19,
+     "train_loss": 0.09576532446759316,
+     "val_loss": 0.13343270123004913,
+     "sec": 18.209290981292725
+    },
+    {
+     "epoch": 20,
+     "train_loss": 0.09531336871627186,
+     "val_loss": 0.1324954628944397,
+     "sec": 17.641719102859497
+    }
+   ],
+   "n_params": 45410,
+   "latency_ms": 1.0673651549950591,
+   "explain": {
+    "top_features": {
+     "Benign": [
+      [
+       "Ljava.lang.Class.getCanonicalName",
+       0.011353819631040096
+      ],
+      [
+       "TelephonyManager.getDeviceId",
+       0.01064456719905138
+      ],
+      [
+       "Ljava.lang.Class.getResource",
+       0.009223452769219875
+      ],
+      [
+       "android.intent.action.BOOT_COMPLETED",
+       0.008978200145065784
+      ],
+      [
+       "Ljava.net.URLDecoder",
+       0.008590241894125938
+      ],
+      [
+       "Landroid.content.Context.unregisterReceiver",
+       0.00850594975054264
+      ],
+      [
+       "TelephonyManager.getSubscriberId",
+       0.008471792563796043
+      ],
+      [
+       "Ljava.lang.Class.getMethods",
+       0.008176174014806747
+      ],
+      [
+       "Runtime.exec",
+       0.00809186790138483
+      ],
+      [
+       "sendMultipartTextMessage",
+       0.008067132905125618
+      ]
+     ],
+     "Malware": [
+      [
+       "chmod",
+       0.011750523932278156
+      ],
+      [
+       "remount",
+       0.009078956209123135
+      ],
+      [
+       "android.intent.action.BOOT_COMPLETED",
+       0.008997172117233276
+      ],
+      [
+       "SEND_SMS",
+       0.008621877059340477
+      ],
+      [
+       "TelephonyManager.getSubscriberId",
+       0.008368049748241901
+      ],
+      [
+       "TelephonyManager.getDeviceId",
+       0.008209641091525555
+      ],
+      [
+       "/system/bin",
+       0.008111712522804737
+      ],
+      [
+       "android.telephony.gsm.SmsManager",
+       0.007992090657353401
+      ],
+      [
+       "android.intent.action.NEW_OUTGOING_CALL",
+       0.007972433231770992
+      ],
+      [
+       "Ljava.lang.Class.getResource",
+       0.007779323495924473
+      ]
+     ]
+    },
+    "k": 10,
+    "mean_drop_top": 0.15463438630104065,
+    "mean_drop_random": 0.004391340538859367,
+    "flip_rate_top": 0.17555147058823528,
+    "wilcoxon_p": 0.0
+   }
+  },
+  {
+   "accuracy": 0.9558823529411765,
+   "macro_precision": 0.92643777160083,
+   "macro_recall": 0.9590245684024217,
+   "macro_f1": 0.9411764705882353,
+   "per_class": {
+    "Benign": {
+     "precision": 0.9887640449438202,
+     "recall": 0.9530685920577617,
+     "f1": 0.9705882352941176,
+     "support": 831
+    },
+    "Malware": {
+     "precision": 0.8641114982578397,
+     "recall": 0.9649805447470817,
+     "f1": 0.9117647058823529,
+     "support": 257
+    }
+   },
+   "confusion": [
+    [
+     792,
+     39
+    ],
+    [
+     9,
+     248
+    ]
+   ],
+   "auc": 0.9913703896201191,
+   "per_class_auc": {
+    "Malware": 0.9913703896201191
+   },
+   "seed": 2,
+   "epochs": 17,
+   "train_minutes": 5.226652455329895,
+   "history": [
+    {
+     "epoch": 1,
+     "train_loss": 0.71439656233116,
+     "val_loss": 0.6925215721130371,
+     "sec": 19.072429895401
+    },
+    {
+     "epoch": 2,
+     "train_loss": 0.6950663187171804,
+     "val_loss": 0.7486976385116577,
+     "sec": 18.658522605895996
+    },
+    {
+     "epoch": 3,
+     "train_loss": 0.542586309828344,
+     "val_loss": 0.32366788387298584,
+     "sec": 18.54117202758789
+    },
+    {
+     "epoch": 4,
+     "train_loss": 0.26640948365000916,
+     "val_loss": 0.2619359493255615,
+     "sec": 18.92406940460205
+    },
+    {
+     "epoch": 5,
+     "train_loss": 0.18708813540022604,
+     "val_loss": 0.19266799092292786,
+     "sec": 18.19827914237976
+    },
+    {
+     "epoch": 6,
+     "train_loss": 0.16351645975359927,
+     "val_loss": 0.15335914492607117,
+     "sec": 18.589196920394897
+    },
+    {
+     "epoch": 7,
+     "train_loss": 0.1428298056756673,
+     "val_loss": 0.1967170685529709,
+     "sec": 18.3483669757843
+    },
+    {
+     "epoch": 8,
+     "train_loss": 0.13995292124125475,
+     "val_loss": 0.15032558143138885,
+     "sec": 18.2440083026886
+    },
+    {
+     "epoch": 9,
+     "train_loss": 0.14963633216285016,
+     "val_loss": 0.20605938136577606,
+     "sec": 18.323701858520508
+    },
+    {
+     "epoch": 10,
+     "train_loss": 0.12759403914494943,
+     "val_loss": 0.149358868598938,
+     "sec": 18.15124487876892
+    },
+    {
+     "epoch": 11,
+     "train_loss": 0.11990712869817731,
+     "val_loss": 0.13492222130298615,
+     "sec": 17.907952785491943
+    },
+    {
+     "epoch": 12,
+     "train_loss": 0.10828777512556365,
+     "val_loss": 0.14803549647331238,
+     "sec": 18.27318000793457
+    },
+    {
+     "epoch": 13,
+     "train_loss": 0.1373623598360372,
+     "val_loss": 0.1375594586133957,
+     "sec": 18.2726891040802
+    },
+    {
+     "epoch": 14,
+     "train_loss": 0.10464125241323358,
+     "val_loss": 0.15842267870903015,
+     "sec": 18.5520122051239
+    },
+    {
+     "epoch": 15,
+     "train_loss": 0.09902280127354111,
+     "val_loss": 0.1551538109779358,
+     "sec": 18.29729199409485
+    },
+    {
+     "epoch": 16,
+     "train_loss": 0.10536838084039594,
+     "val_loss": 0.18408070504665375,
+     "sec": 18.396585941314697
+    },
+    {
+     "epoch": 17,
+     "train_loss": 0.09046662158501713,
+     "val_loss": 0.17616711556911469,
+     "sec": 18.37842631340027
+    }
+   ],
+   "n_params": 45410,
+   "latency_ms": 1.0915070499959256,
+   "explain": {
+    "top_features": {
+     "Benign": [
+      [
+       "Ljava.lang.Class.getCanonicalName",
+       0.025514287874102592
+      ],
+      [
+       "TelephonyManager.getDeviceId",
+       0.025156354531645775
+      ],
+      [
+       "READ_PHONE_STATE",
+       0.018313759937882423
+      ],
+      [
+       "Runtime.exec",
+       0.013254630379378796
+      ],
+      [
+       "TelephonyManager.getSubscriberId",
+       0.011610462330281734
+      ],
+      [
+       "getCallingUid",
+       0.011060415767133236
+      ],
+      [
+       "transact",
+       0.01098865456879139
+      ],
+      [
+       "Ljava.net.URLDecoder",
+       0.010474986396729946
+      ],
+      [
+       "TelephonyManager.getLine1Number",
+       0.010349342599511147
+      ],
+      [
+       "Landroid.content.Context.unregisterReceiver",
+       0.009269071742892265
+      ]
+     ],
+     "Malware": [
+      [
+       "android.telephony.SmsManager",
+       0.018881525844335556
+      ],
+      [
+       "TelephonyManager.getSubscriberId",
+       0.017665084451436996
+      ],
+      [
+       "TelephonyManager.getDeviceId",
+       0.01687037944793701
+      ],
+      [
+       "TelephonyManager.getLine1Number",
+       0.015697551891207695
+      ],
+      [
+       "Runtime.exec",
+       0.015240107662975788
+      ],
+      [
+       "android.telephony.gsm.SmsManager",
+       0.014327134005725384
+      ],
+      [
+       "findClass",
+       0.013722585514187813
+      ],
+      [
+       "WRITE_HISTORY_BOOKMARKS",
+       0.012058009393513203
+      ],
+      [
+       "SEND_SMS",
+       0.011034667491912842
+      ],
+      [
+       "Ljava.lang.Class.getResource",
+       0.010016046464443207
+      ]
+     ]
+    },
+    "k": 10,
+    "mean_drop_top": 0.1974431425333023,
+    "mean_drop_random": 0.006767366547137499,
+    "flip_rate_top": 0.2261029411764706,
+    "wilcoxon_p": 0.0
+   }
+  }
+ ]
+}

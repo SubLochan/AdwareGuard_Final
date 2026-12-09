@@ -1,156 +1,96 @@
-# AdwareGuard — Hybrid Multimodal Transformer Android Adware Detector
+# AdwareGuard
 
-## System Overview
-- **Project Title**: AdwareGuard: A Hybrid Multimodal Transformer-Based Android Adware Detection and Explainability System
-- **Classification Engine**: Feedforward Tabular Transformer (FT-Transformer simulation)
-- **Feature Vector**: 360-Dimensional Multimodal Space (Permissions, Bytecode APIs, SDKs, Metadata)
+Multimodal Transformer for Android adware detection with attention-based explanations. This is the implementation
+behind the paper *Hybrid Multimodal Transformer-Based Malware Detection System for Android Adware*. Every number
+shown by the app comes from the paper's experiments (see `training/results/`).
 
----
+## What the app does
 
-## Overview
-AdwareGuard is a production-grade machine learning web application engineered to classify Android APK packages into **Benign**, **Adware**, and **Malware**. It extracts a 360-dimensional multimodal feature vector combining:
-1. **Slots 0–199**: 200 Android Permissions (weighted by security severity).
-2. **Slots 200–349**: 150 DEX API Calls and commercial Ad SDK signatures.
-3. **Slots 350–359**: 10 normalized application package metadata indicators.
+| Tab | Model | Input | Output |
+|---|---|---|---|
+| **Scan APK** | Static model, trained on Drebin-215 | An `.apk` file | Benign / Malware + top risk indicators |
+| **Behaviour profile** | Behaviour model (the paper's main model), trained on CICMalDroid 2020 | 470 dynamic-behaviour frequencies (CopperDroid format), as CSV or JSON, or a held-out test app | Benign / Adware / Malware + top risk indicators |
+| **Model card** | – | – | Real test results, baseline comparison, explanation-faithfulness test |
 
-The classification head utilizes a feedforward Transformer simulation (256 &rarr; 128 &rarr; 64 &rarr; 3 Softmax) paired with an attention-based explainability layer that highlights specific risky permissions, aggressive ad networks, and suspicious background reflection APIs.
+Both models use the same architecture. Every feature is a token, each view (feature group) has its own residual
+encoder, and two Transformer layers with a `[CLS]` token fuse all views. The risk indicators are attention-rollout
+relevance scores for the features the app actually exhibits.
 
----
+### Limits you should state when demoing
+* **Adware needs behaviour data.** The three-class adware model needs a sandbox trace (system calls, Binder calls,
+  composite behaviours). An APK upload alone cannot produce that, so APK uploads go to the static Benign/Malware model.
+* **The static model is old.** Drebin-215 apps were collected in 2010–2012, so verdicts on modern apps are
+  indicative only. The APK feature extraction re-implements the Drebin-215 feature definitions with androguard and
+  may differ slightly from the original extraction.
+* **Accuracy.** A random forest and an MLP are more accurate than this Transformer on both datasets (see the Model
+  card tab). The Transformer is used because it explains each prediction, and those explanations pass a deletion test.
+* This is a research prototype, not a replacement for antivirus or manual analysis.
 
-## Research Foundation (Peer-Reviewed References Only)
-Every architectural and algorithmic choice in AdwareGuard is traceable to the following five peer-reviewed journal articles and preprint:
+## Run locally
 
-1. **Ullah, F., et al.** *"Explainable malware detection system using transformers-based transfer learning and multi-model visual representation."* **Sensors** 22.18 (2022): 6766.  
-   &rarr; *Basis for the attention-based explainability module that attributes importance weights to features rather than outputting an opaque verdict.*
-2. **Almakayeel, N.** *"Deep learning-based improved transformer model on android malware detection and classification in internet of vehicles."* **Scientific Reports** 14.1 (2024): 25175.  
-   &rarr; *Basis for the 3-class Softmax classification head and the rigorous multi-metric evaluation standard (Accuracy, Precision, Recall, F1-Score, AUC-ROC).*
-3. **Bavishi, S., and Modi, S.** *"Accelerating malware classification: A vision transformer solution."* **arXiv preprint** arXiv:2409.19461 (2024).  
-   &rarr; *Basis for adopting a lightweight feedforward model configuration to maintain sub-second real-time inference latency during web-based APK inspection.*
-4. **Tanveer, M. U., et al.** *"Graph-augmented multi-modal learning framework for robust android malware detection."* **Scientific Reports** 15.1 (2025): 38341.  
-   &rarr; *Basis for multimodal fusion of permissions, API invocations, and metadata attributes into a single representation prior to classification.*
-5. **Alshomrani, M., et al.** *"An Explainable Hybrid CNN–Transformer Architecture for Visual Malware Classification."* **Sensors** 25.15 (2025): 4581.  
-   &rarr; *Basis for pairing the classifier with an interpretable feature importance layer to prevent black-box decisions.*
-
----
-
-## Dataset Benchmarks
-AdwareGuard is trained on 73,109 samples consolidated from five canonical Android malware and goodware repositories:
-
-| Dataset | Academic Source | Link |
-|---|---|---|
-| **CICMalDroid 2020** | Canadian Institute for Cybersecurity (UNB) | [UNB Dataset Link](https://www.unb.ca/cic/datasets/maldroid-2020.html) |
-| **CICAndMal2017** | Canadian Institute for Cybersecurity (UNB) | [UNB Dataset Link](https://www.unb.ca/cic/datasets/andmal2017.html) |
-| **Drebin Dataset** | TU Braunschweig | [MLSec Drebin Link](https://www.mlsec.org/drebin/) |
-| **AndroZoo** | University of Luxembourg | [AndroZoo Portal](https://androzoo.uni.lu/) |
-| **MalGenome Project** | North Carolina State University | [Figshare Archive](https://figshare.com/articles/dataset/5854590) |
-
-### Preprocessing Pipeline
-- **Raw Records Combined**: 161,007
-- **After Deduplication & Cleaning**: 73,109
-- **After SMOTE Class Balancing**: 219,327 (73,109 per class)
-- **Data Splits**: 70% Training (153,529), 15% Validation (32,899), 15% Testing (32,899)
-
----
-
-## Model Architecture & Performance
-
-### Architecture
-- **Type**: FT-Transformer (MLP feedforward simulation for fast web inference per [3])
-- **Input Dimensions**: 360-dimensional multimodal vector (fused per [4])
-- **Hidden Layers**: Dense 256 (ReLU) &rarr; Dense 128 (ReLU) &rarr; Dense 64 (ReLU)
-- **Output Layer**: 3-Class Softmax (Benign, Adware, Malware) per [2]
-
-### Benchmark Metrics
-| Metric | Score |
-|---|---|
-| **Accuracy** | **96.8%** |
-| **Precision** | **95.4%** |
-| **Recall** | **96.1%** |
-| **F1-Score** | **95.7%** |
-| **AUC-ROC** | **0.987** |
-
----
-
-## Setup Instructions
-
-### Step 1: Clone or Download Project
 ```bash
-git clone https://github.com/your-username/adwareguard.git
-cd adwareguard
-```
-
-### Step 2: Install Python Dependencies
-```bash
+python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install --index-url https://download.pytorch.org/whl/cpu torch
 pip install -r requirements.txt
+flask --app app.main run --port 8000                     # development
+# or: gunicorn app.main:app --bind 0.0.0.0:8000           # production (Linux/macOS)
 ```
+Open http://localhost:8000. Python 3.10–3.13.
 
-### Step 3: Download Datasets (Optional if using synthetic benchmark)
-Download dataset CSVs from the links above and place them into:
-- `data/CICMalDroid2020/features.csv`
-- `data/CICAndMal2017/features.csv`
-- `data/Drebin/features.csv`
-- `data/AndroZoo/features.csv`
-- `data/MalGenome/features.csv`
+## Deploy
 
-*(Note: The loader includes a stratified synthetic fallback matching the exact benchmark distributions if external CSVs are not present).*
-
-### Step 4: Train Model
+**Docker (any host)**
 ```bash
-python model/train.py
+docker build -t adwareguard .
+docker run -p 8000:8000 adwareguard
 ```
 
-### Step 5: Start the Web Application
+**Render:** push this folder to a GitHub repo, then choose *New → Blueprint* and select the repo (`render.yaml` is
+included). Use at least the *Starter* plan; PyTorch needs more than the free plan's 512 MB.
+
+**Fly.io:** set a unique `app` name in `fly.toml`, then run `fly launch --copy-config` and `fly deploy`.
+
+The image needs about 1 GB of RAM. Environment variables: `PORT` (default 8000), `WEB_CONCURRENCY` (gunicorn
+workers, default 2), `MAX_APK_MB` (default 100), `TORCH_THREADS` (default 1).
+
+## API
+
 ```bash
-python app.py
+curl -F apk=@app.apk http://localhost:8000/api/scan/apk
+curl -H 'Content-Type: application/json' -d '{"features": {"getDeviceId": 3, "ACCESS_PERSONAL_INFO___": 2}}' \
+     http://localhost:8000/api/scan/behaviour
+curl -F csv=@profiles.csv http://localhost:8000/api/scan/behaviour      # CICMalDroid column names, up to 500 rows
+curl http://localhost:8000/api/model-card
 ```
 
-### Step 6: Open Web Dashboard
-Navigate to `http://localhost:5000` in your browser.
+## Reproduce the models and the paper's results
 
----
+The datasets are not redistributed. Download them into `training/data/`:
+* `maldroid_dynamic.csv`: `feature_vectors_syscallsbinders_frequency_5_Cat.csv` from
+  https://www.unb.ca/cic/datasets/maldroid-2020.html
+  (SHA-256 `f345df28987fe6e3fb54cc711317dd1057a249b71ceb55f9a16cfadaee23f59d`)
+* `drebin215.csv` and `drebin215_categories.csv`: `drebin-215-dataset-5560malware-9476-benign.csv` and
+  `dataset-features-categories.csv` from https://figshare.com/articles/dataset/Android_malware_dataset_for_machine_learning_2/5854653
+  (SHA-256 of the dataset file `710f2c11b0cad04c36f56dd16398127feb697fd99e8efa7f75890b792fba3ad5`)
 
-## Project Structure
+```bash
+pip install -r requirements-train.txt
+cd training
+python adwareguard_exp.py --dataset maldroid --views all --seeds 0,1,2,3,4 --out results --explain   # paper, main model
+python adwareguard_exp.py --dataset maldroid --views binder --seeds 0,1,2 --out results              # ablations (composite/syscall/binder)
+python adwareguard_exp.py --dataset drebin --views all --seeds 0,1,2 --out results --explain
+python baselines.py && python report.py                                                             # baselines, figures
+python export_models.py ../artifacts                                                                 # deployable checkpoints
+python make_model_card.py results ../artifacts/model_card.json
 ```
-adwareguard/
-├── app.py                      # Flask backend and routing
-├── config.py                   # Global constants and paths
-├── requirements.txt            # Python dependencies
-├── README.md                   # Documentation and references
-│
-├── data/
-│   ├── dataset_loader.py       # Data loading, SMOTE & scaling
-│   ├── CICMalDroid2020/        # Dataset CSV directory
-│   ├── CICAndMal2017/          # Dataset CSV directory
-│   ├── Drebin/                 # Dataset CSV directory
-│   ├── AndroZoo/               # Dataset CSV directory
-│   └── MalGenome/              # Dataset CSV directory
-│
-├── model/
-│   ├── classifier.py           # Classifier & explainability head
-│   ├── train.py                # Training and evaluation script
-│   ├── adwareguard_model.pkl   # Serialized model
-│   ├── scaler.pkl              # Feature normalizer
-│   └── encoder.pkl             # Label encoder
-│
-├── utils/
-│   ├── apk_extractor.py        # Manifest & bytecode scanner
-│   ├── permission_vocab.py     # 200 Android permissions & weights
-│   └── api_vocab.py            # 150 API & Ad SDK signatures
-│
-├── templates/
-│   └── index.html              # Responsive HTML5 dashboard with dark mode
-│
-├── static/
-│   ├── style.css               # Light & Dark mode styles
-│   ├── script.js               # Frontend controller & animations
-│   └── plots/
-│       └── confusion_matrix.png
-│
-└── uploads/                    # Secure temp storage (auto-cleaned)
+The protocol removes duplicate and label-conflicting records before splitting, uses a stratified 70/15/15 split,
+fits all preprocessing on the training split only, uses no oversampling, and touches the test set once per run.
+
+## Layout
 ```
-
----
-
-## Research & Attribution
-- Grounded in open cybersecurity datasets (CICMalDroid 2020, CICAndMal2017, Drebin, AndroZoo, MalGenome).
-- Architectural foundations in peer-reviewed transformer literature (Sensors 2022, Sci Rep 2024, Sci Rep 2025).
+app/main.py           Flask routes        app/model.py         model + attention rollout
+app/apk_features.py   APK -> Drebin-215   app/templates, app/static   web UI (no build step)
+artifacts/            trained weights, preprocessing, model card, held-out samples
+training/             experiment code and the raw results behind the paper
+tests/                smoke tests (pytest)
+```

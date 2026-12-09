@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdwareGuard</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z"/></svg>
+    <div><strong>AdwareGuard</strong><span>Multimodal Transformer for Android adware detection</span></div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-tab="apk" aria-selected="true">Scan APK</button>
+    <button role="tab" data-tab="behaviour" aria-selected="false">Behaviour profile</button>
+    <button role="tab" data-tab="card" aria-selected="false">Model card</button>
+  </nav>
+</header>
+
+<main>
+  <section id="tab-apk" class="panel">
+    <h1>Static APK scan</h1>
+    <p class="lede">Extracts the 215 Drebin-215 static features (permissions, intents, API references, shell commands)
+      from the APK and classifies it as <b>Benign</b> or <b>Malware</b>. The file is analysed in memory and deleted.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="apk-input" accept=".apk">
+      <span class="drop-title">Choose an APK or drop it here</span>
+      <span class="drop-sub">Max 100 MB · nothing is stored</span>
+    </label>
+    <p class="note">The static model was trained on Drebin-215 apps collected in 2010–2012. Modern apps use libraries
+      and APIs that were rare then, so treat verdicts on recent apps as indicative only. Adware is not a separate class
+      in this model; use the behaviour model for Benign / Adware / Malware.</p>
+    <div id="apk-result"></div>
+  </section>
+
+  <section id="tab-behaviour" class="panel" hidden>
+    <h1>Behaviour profile</h1>
+    <p class="lede">Classifies an app as <b>Benign</b>, <b>Adware</b> or <b>Malware</b> from its dynamic behaviour:
+      the frequencies of 470 composite behaviours, system calls and Binder calls recorded in a CopperDroid sandbox
+      (CICMalDroid 2020 format). An APK alone is not enough for this model; it needs a sandbox trace.</p>
+    <div class="row">
+      <div class="box">
+        <h2>Try a held-out test app</h2>
+        <p class="small">Real apps from the CICMalDroid 2020 test split, never seen in training.</p>
+        <select id="sample-select"></select>
+        <button class="primary" id="sample-btn">Classify sample</button>
+      </div>
+      <div class="box">
+        <h2>Upload a CSV</h2>
+        <p class="small">Header row with CICMalDroid feature names; one app per row (up to 500). A <code>Class</code> column is ignored.</p>
+        <label class="file-btn"><input type="file" id="csv-input" accept=".csv">Choose CSV</label>
+      </div>
+    </div>
+    <div id="behaviour-result"></div>
+  </section>
+
+  <section id="tab-card" class="panel" hidden>
+    <h1>Model card</h1>
+    <p class="lede">All figures below come from the experiments in the paper: deduplicated data, stratified 70/15/15
+      split, preprocessing fitted on the training split only, mean ± standard deviation over repeated runs.</p>
+    <div id="card"></div>
+  </section>
+</main>
+
+<footer>AdwareGuard · research prototype. Not a substitute for a full malware analysis.</footer>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

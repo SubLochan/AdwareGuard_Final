@@ -1,14 +1,9 @@
 services:
   - type: web
-    name: remix-adwareguard
-    env: node
-    plan: free
-    buildCommand: npm install && npm run build
-    startCommand: npm start
+    name: adwareguard
+    runtime: docker
+    plan: starter          # the free plan's 512 MB RAM is tight for PyTorch; starter or above is recommended
     healthCheckPath: /health
-    autoDeploy: true
     envVars:
-      - key: NODE_ENV
-        value: production
-      - key: PORT
-        value: 10000
+      - key: WEB_CONCURRENCY
+        value: "1"

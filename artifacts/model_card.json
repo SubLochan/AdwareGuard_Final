@@ -1,0 +1,156 @@
+{
+ "behaviour": {
+  "runs": 5,
+  "accuracy": {
+   "mean": 91.50462962962962,
+   "sd": 1.7012314112053921
+  },
+  "macro_f1": {
+   "mean": 86.69007328160967,
+   "sd": 2.206026362209891
+  },
+  "auc": 0.9819741535864625,
+  "per_class": [
+   {
+    "class": "Benign",
+    "precision": {
+     "mean": 82.51766291581592,
+     "sd": 3.4608747436175977
+    },
+    "recall": {
+     "mean": 90.70631970260223,
+     "sd": 1.1152416356877286
+    },
+    "f1": {
+     "mean": 86.37264109754628,
+     "sd": 1.5764917928969184
+    }
+   },
+   {
+    "class": "Adware",
+    "precision": {
+     "mean": 70.08358200613993,
+     "sd": 5.617825592941623
+    },
+    "recall": {
+     "mean": 90.10638297872342,
+     "sd": 2.1802022906297
+    },
+    "f1": {
+     "mean": 78.76480969163852,
+     "sd": 4.099393028414159
+    }
+   },
+   {
+    "class": "Malware",
+    "precision": {
+     "mean": 98.21341631516252,
+     "sd": 0.2185746169747999
+    },
+    "recall": {
+     "mean": 91.8804091266719,
+     "sd": 2.1614322365641607
+    },
+    "f1": {
+     "mean": 94.93276905564426,
+     "sd": 1.249943494821319
+    }
+   }
+  ],
+  "dataset_note": "11,518 unique apps after removing duplicates and label conflicts (test split: 1,728 apps). 224 of 470 behaviour features used."
+ },
+ "static": {
+  "runs": 3,
+  "accuracy": {
+   "mean": 95.43504901960785,
+   "sd": 0.34797232511031223
+  },
+  "macro_f1": {
+   "mean": 93.93700689495695,
+   "sd": 0.43001819366541605
+  },
+  "auc": 0.9919790978943376,
+  "per_class": [
+   {
+    "class": "Benign",
+    "precision": {
+     "mean": 98.95585908534888,
+     "sd": 0.06895109900095396
+    },
+    "recall": {
+     "mean": 95.02607300441235,
+     "sd": 0.486335966826401
+    },
+    "f1": {
+     "mean": 96.95067756272259,
+     "sd": 0.24069659274688462
+    }
+   },
+   {
+    "class": "Malware",
+    "precision": {
+     "mean": 85.75875427337809,
+     "sd": 1.1710820147188459
+    },
+    "recall": {
+     "mean": 96.75745784695202,
+     "sd": 0.22464991019051506
+    },
+    "f1": {
+     "mean": 90.92333622719133,
+     "sd": 0.619464544468381
+    }
+   }
+  ],
+  "dataset_note": "Drebin-215 is highly redundant: only 7,253 of 15,036 records are unique. 172 of 215 static features used. Apps collected 2010\u20132012."
+ },
+ "comparison": [
+  {
+   "model": "Logistic regression",
+   "maldroid_f1": {
+    "mean": 88.75537132998542,
+    "sd": null
+   },
+   "drebin_f1": {
+    "mean": 94.0738319920476,
+    "sd": null
+   }
+  },
+  {
+   "model": "Random forest",
+   "maldroid_f1": {
+    "mean": 93.45099588542072,
+    "sd": 0.22990960525756518
+   },
+   "drebin_f1": {
+    "mean": 96.26063124170359,
+    "sd": 0.22935542788535873
+   }
+  },
+  {
+   "model": "MLP 256-128-64",
+   "maldroid_f1": {
+    "mean": 92.62106280105964,
+    "sd": 0.5158139781780867
+   },
+   "drebin_f1": {
+    "mean": 96.40732312618907,
+    "sd": 0.3194602546606676
+   }
+  },
+  {
+   "model": "AdwareGuard Transformer",
+   "maldroid_f1": {
+    "mean": 86.69007328160967,
+    "sd": 2.206026362209891
+   },
+   "drebin_f1": {
+    "mean": 93.93700689495695,
+    "sd": 0.43001819366541605
+   }
+  }
+ ],
+ "comparison_note": "The random forest and the MLP are more accurate than the Transformer on both datasets. The Transformer is deployed because it explains every prediction with faithful feature-level indicators.",
+ "faithfulness": "Masking the 10 features with the highest attention-rollout relevance lowers the predicted-class probability by 42.1 percentage points on average, versus 1.6 for 10 random features (CICMalDroid 2020, 5 runs; Wilcoxon p < 0.001 in every run).",
+ "deployed": "behaviour model = paper run with seed 2 (median macro F1); static model = run with seed 0."
+}

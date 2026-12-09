@@ -61,15 +61,14 @@ def index():
     return render_template("index.html")
 
 
-@app.route("/scan", methods=["POST", "GET"])
-@app.route("/api/scan", methods=["POST", "GET"])
+@app.route("/scan", methods=["POST"])
 def scan_apk():
     """
     Scans an uploaded Android APK file or sample profile.
     Extracts 360 multimodal features and predicts Benign/Adware/Malware.
     """
-    # Check for sample test profile request (from form or query param)
-    sample_type = request.form.get("sample_type") or request.args.get("sample_type")
+    # Check for sample test profile request
+    sample_type = request.form.get("sample_type")
     if sample_type in ["adware", "benign", "malware"]:
         return handle_sample_scan(sample_type)
 
@@ -102,15 +101,10 @@ def scan_apk():
         # 3. Attention-based Explainability per [1] and [5]
         explainability = model.get_feature_importance(
             extracted_data["feature_vector"],
-            extracted_data["permissions"],
-            verdict=prediction["verdict"],
-            widget_boot_ok=prediction.get("widget_boot_ok", False),
+            extracted_data["permissions"]
         )
 
         risk_summary = extracted_data["risk_summary"]
-        high_risk_count = explainability.get("high_risk_count", risk_summary["high_count"])
-        medium_risk_count = explainability.get("medium_risk_count", risk_summary["medium_count"])
-        low_risk_count = explainability.get("low_risk_count", risk_summary["low_count"])
 
         response_data = {
             "success": True,
@@ -123,9 +117,9 @@ def scan_apk():
             "probabilities": prediction["probabilities"],
             "feature_summary": {
                 "total_permissions": risk_summary["total"],
-                "high_risk_count": high_risk_count,
-                "medium_risk_count": medium_risk_count,
-                "low_risk_count": low_risk_count,
+                "high_risk_count": risk_summary["high_count"],
+                "medium_risk_count": risk_summary["medium_count"],
+                "low_risk_count": risk_summary["low_count"],
                 "api_calls_detected": len(extracted_data["detected_apis"]),
                 "ad_sdks_detected": len(extracted_data["ad_sdks"])
             },
@@ -328,7 +322,6 @@ def handle_sample_scan(sample_type):
 
 
 @app.route("/model-info")
-@app.route("/api/model-info")
 def model_info():
     """Returns architecture specifications, benchmark metrics, and peer-reviewed citations."""
     return jsonify({
@@ -415,7 +408,6 @@ def model_info():
 
 
 @app.route("/health")
-@app.route("/api/health")
 def health():
     return jsonify({"status": "ok", "model_loaded": True})
 
